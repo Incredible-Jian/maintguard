@@ -41,7 +41,7 @@
   "scripts": {
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "test": "npm run build && node --test test/*.test.mjs",
+    "test": "npm run build && node --test",
     "bench": "npm run build && node scripts/benchmark.mjs",
     "self-audit": "npm run build && node dist/cli.js health --repo . && node dist/cli.js scan --path .github/workflows"
   },
