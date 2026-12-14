@@ -1,0 +1,7 @@
+# MaintGuard Core Ownership & Security Review Routing
+* @Incredible-Jian
+/.github/workflows/ @Incredible-Jian
+/action.yml @Incredible-Jian
+/src/security-scanner.ts @Incredible-Jian
+/src/openai-client.ts @Incredible-Jian
+/package.json @Incredible-Jian

@@ -1,0 +1,46 @@
+name: CI & Self-Audit
+
+on:
+  push:
+    branches: ["main"]
+    tags: ["v*"]
+  pull_request:
+    branches: ["main"]
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: Build, Test & Dogfood (${{ matrix.os }} / Node ${{ matrix.node }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+        node: [20, 22]
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js ${{ matrix.node }}
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: "npm"
+
+      - name: Install Deterministic Lockfile Dependencies
+        run: npm ci
+
+      - name: Strict TypeScript Typecheck
+        run: npm run typecheck
+
+      - name: Build & Run Test Suite
+        run: npm test
+
+      - name: Run Deterministic Engine Benchmark
+        run: npm run bench
+
+      - name: Self-Audit Governance & Workflow Security Posture
+        run: node dist/cli.js health --repo . && node dist/cli.js scan --path .github/workflows --fail-on high

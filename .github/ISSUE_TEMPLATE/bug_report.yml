@@ -1,0 +1,33 @@
+name: Bug Report / Scanner False Positive
+description: Report a bug, diff parsing edge case, or security rule false positive/negative
+title: "[Bug]: "
+labels: ["kind/bug-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        > **Security Note:** If you discovered an active security bypass or vulnerability in MaintGuard, please report it privately via [GitHub Security Advisories](https://github.com/Incredible-Jian/maintguard/security/advisories/new) per `SECURITY.md`.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to Reproduce
+      description: Minimal command, unified diff snippet, or MCP request to reproduce the behavior.
+      placeholder: |
+        1. Run `npx maintguard review --diff-file sample.patch`
+        2. Observe output...
+    validations:
+      required: true
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected vs. Actual Behavior
+      description: What rule/score did you expect vs. what MaintGuard produced?
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      placeholder: "MaintGuard v0.2.0, Node.js v22.16.0, Ubuntu 24.04 / Windows 11"
+    validations:
+      required: true

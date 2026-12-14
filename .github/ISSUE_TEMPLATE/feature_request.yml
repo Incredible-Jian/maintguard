@@ -1,0 +1,19 @@
+name: Feature Request / New Security Rule
+description: Propose a new supply-chain rule, maintainer workflow automation, or MCP capability
+title: "[Feat]: "
+labels: ["kind/feature-request"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: Maintainer Pain Point
+      description: What real-world open-source maintenance or security challenge does this solve?
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed Solution / Rule Specification
+      description: Describe the rule ID domain, CLI/MCP surface, or CWE mapping if applicable.
+    validations:
+      required: true
