@@ -1,0 +1,85 @@
+name: "MaintGuard — Security-First Maintainer Firewall & PR Triage"
+description: "Deterministic PR blast-radius scoring, prompt-injection & supply-chain firewall, SARIF scanner, issue triage, and optional OpenAI Responses API co-review."
+author: "Incredible-Jian"
+branding:
+  icon: "shield"
+  color: "blue"
+
+inputs:
+  mode:
+    description: "Execution mode: 'pr-review' | 'issue-triage' | 'governance'"
+    required: false
+    default: "pr-review"
+  fail-on:
+    description: "Fail the workflow step when findings meet or exceed severity ('low' | 'medium' | 'high' | 'critical' | 'none')"
+    required: false
+    default: "high"
+  sarif-output:
+    description: "Optional file path to export OASIS SARIF 2.1.0 security findings"
+    required: false
+    default: "maintguard-results.sarif"
+  enable-openai:
+    description: "Set to 'true' to synthesize architectural PR co-review with OpenAI Responses API"
+    required: false
+    default: "false"
+  openai-api-key:
+    description: "OpenAI API key for optional AI maintainer co-review synthesis"
+    required: false
+    default: ""
+  openai-model:
+    description: "OpenAI model identifier (e.g. gpt-5-mini, o4-mini)"
+    required: false
+    default: "gpt-5-mini"
+  post-comment:
+    description: "Post or update a sticky MaintGuard comment on the PR/Issue using GITHUB_TOKEN"
+    required: false
+    default: "true"
+  github-token:
+    description: "GitHub token used to fetch PR metadata and post sticky review comments"
+    required: false
+    default: ${{ github.token }}
+
+outputs:
+  risk-level:
+    description: "Computed PR risk level (LOW | MEDIUM | HIGH | CRITICAL)"
+    value: ${{ steps.maintguard-run.outputs.risk_level }}
+  risk-score:
+    description: "Computed PR risk score (0-100)"
+    value: ${{ steps.maintguard-run.outputs.risk_score }}
+  findings-count:
+    description: "Number of security & supply-chain findings detected"
+    value: ${{ steps.maintguard-run.outputs.findings_count }}
+  sarif-file:
+    description: "Path to generated SARIF 2.1.0 report"
+    value: ${{ steps.maintguard-run.outputs.sarif_file }}
+
+runs:
+  using: "composite"
+  steps:
+    - name: Setup Node.js
+      uses: actions/setup-node@v4
+      with:
+        node-version: "22"
+
+    - name: Build MaintGuard Action Runtime
+      shell: bash
+      run: |
+        if [ ! -f "${{ github.action_path }}/dist/index.js" ]; then
+          npm --prefix "${{ github.action_path }}" ci
+          npm --prefix "${{ github.action_path }}" run build
+        fi
+
+    - name: Execute MaintGuard Audit
+      id: maintguard-run
+      shell: bash
+      env:
+        INPUT_MODE: ${{ inputs.mode }}
+        INPUT_FAIL_ON: ${{ inputs.fail-on }}
+        INPUT_SARIF_OUTPUT: ${{ inputs.sarif-output }}
+        INPUT_ENABLE_OPENAI: ${{ inputs.enable-openai }}
+        INPUT_POST_COMMENT: ${{ inputs.post-comment }}
+        OPENAI_API_KEY: ${{ inputs.openai-api-key }}
+        OPENAI_MODEL: ${{ inputs.openai-model }}
+        GITHUB_TOKEN: ${{ inputs.github-token }}
+        MG_ACTION_PATH: ${{ github.action_path }}
+      run: node "${{ github.action_path }}/scripts/github-action.mjs"
