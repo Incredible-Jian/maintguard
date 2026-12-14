@@ -1,0 +1,68 @@
+{
+  "name": "maintguard",
+  "version": "0.2.0",
+  "description": "Security-first maintainer automation, prompt-injection & supply-chain firewall, SARIF scanner, and MCP server for open-source repositories and AI coding agents.",
+  "type": "module",
+  "author": "Chuanbo Jian (Incredible-Jian) <1011469659@qq.com>",
+  "license": "MIT",
+  "homepage": "https://github.com/Incredible-Jian/maintguard#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Incredible-Jian/maintguard.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Incredible-Jian/maintguard/issues"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  },
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "bin": {
+    "maintguard": "./dist/cli.js",
+    "maintguard-mcp": "./dist/mcp-cli.js"
+  },
+  "files": [
+    "dist",
+    "action.yml",
+    "scripts/github-action.mjs",
+    "README.md",
+    "README.zh-CN.md",
+    "SECURITY.md",
+    "CHANGELOG.md",
+    "LICENSE"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "npm run build && node --test test/*.test.mjs",
+    "bench": "npm run build && node scripts/benchmark.mjs",
+    "self-audit": "npm run build && node dist/cli.js health --repo . && node dist/cli.js scan --path .github/workflows"
+  },
+  "keywords": [
+    "open-source",
+    "maintainer",
+    "security",
+    "supply-chain",
+    "prompt-injection",
+    "sarif",
+    "github-actions",
+    "mcp",
+    "model-context-protocol",
+    "codex",
+    "openai",
+    "code-review",
+    "issue-triage",
+    "semver"
+  ],
+  "devDependencies": {
+    "@types/node": "^22.13.0",
+    "typescript": "^5.8.2"
+  }
+}
