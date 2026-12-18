@@ -66,6 +66,7 @@ test("MCP initialize and tools/list expose all 6 tools with explicit boolean ann
     assert.equal(typeof tool.description, "string");
     assert.ok(tool.description.trim().length > 20, `${tool.name} needs descriptive metadata`);
     assert.equal(tool.inputSchema?.type, "object", `${tool.name} inputSchema must be object`);
+    assert.equal(tool.outputSchema?.type, "object", `${tool.name} outputSchema must be object`);
 
     assert.ok(tool.annotations, `${tool.name} must define annotations`);
     assert.equal(typeof tool.annotations.title, "string");

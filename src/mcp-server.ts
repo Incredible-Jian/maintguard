@@ -43,30 +43,77 @@ export interface McpToolDefinition {
   name: string;
   description: string;
   inputSchema: Record<string, unknown>;
+  outputSchema: Record<string, unknown>;
   annotations: McpToolAnnotations;
 }
+
+const SECURITY_FINDING_SCHEMA = {
+  type: "object",
+  required: ["ruleId", "title", "severity", "category", "file", "line", "snippet", "description", "remediation", "confidence"],
+  properties: {
+    ruleId: { type: "string", description: "Stable MaintGuard rule identifier (e.g. MG-PI-001, MG-CI-002)." },
+    title: { type: "string" },
+    severity: { type: "string", enum: ["info", "low", "medium", "high", "critical"] },
+    category: { type: "string" },
+    cwe: { type: "string" },
+    file: { type: "string" },
+    line: { type: "number" },
+    snippet: { type: "string" },
+    description: { type: "string" },
+    remediation: { type: "string" },
+    confidence: { type: "string", enum: ["high", "medium", "low"] },
+  },
+};
 
 export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_review_diff",
     description:
-      "Perform deterministic PR blast-radius scoring, prompt-injection scrubbing, supply-chain & CI security scanning, public symbol breaking-change detection, and CODEOWNERS routing on a unified git diff.",
+      "Perform a full read-only, offline PR review on a unified git diff: computes 0-100 riskScore (LOW-CRITICAL), detects breaking exported symbols, runs security/prompt-injection checks, and routes CODEOWNERS reviewers. Use this for holistic PR triage; use maintguard_scan_security instead when you only need raw security findings or SARIF 2.1.0 output. Optional prTitle/prBody enable metadata prompt-injection scanning, codeownersContent enables reviewer routing, and format switches text output between JSON (default) and Markdown while structuredContent always returns the full report.",
     inputSchema: {
       type: "object",
       required: ["diff"],
       properties: {
-        diff: { type: "string", description: "Unified git diff string." },
-        prTitle: { type: "string", description: "Optional PR title." },
-        prBody: { type: "string", description: "Optional PR description body." },
+        diff: { type: "string", description: "Unified git diff string to analyze." },
+        prTitle: { type: "string", description: "Optional PR title scanned for prompt-injection coercion." },
+        prBody: { type: "string", description: "Optional PR description body scanned and scrubbed for prompt injection." },
         codeownersContent: {
           type: "string",
-          description: "Optional contents of .github/CODEOWNERS.",
+          description: "Optional raw .github/CODEOWNERS file contents used to populate suggestedReviewers.",
         },
         format: {
           type: "string",
           enum: ["json", "markdown"],
-          description: "Output format (defaults to json).",
+          default: "json",
+          description: "Text output format: 'json' (default) or 'markdown' summary.",
         },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      required: [
+        "riskScore",
+        "riskLevel",
+        "sizeLabel",
+        "suggestedLabels",
+        "suggestedReviewers",
+        "summary",
+        "riskDrivers",
+        "breakingChanges",
+        "securityFindings",
+        "sanitizedContextForAI",
+      ],
+      properties: {
+        riskScore: { type: "number", description: "Composite PR blast-radius score from 0 to 100." },
+        riskLevel: { type: "string", enum: ["LOW", "MEDIUM", "HIGH", "CRITICAL"] },
+        sizeLabel: { type: "string", enum: ["size/XS", "size/S", "size/M", "size/L", "size/XL"] },
+        suggestedLabels: { type: "array", items: { type: "string" } },
+        suggestedReviewers: { type: "array", items: { type: "string" } },
+        summary: { type: "object" },
+        riskDrivers: { type: "array", items: { type: "string" } },
+        breakingChanges: { type: "array", items: { type: "object" } },
+        securityFindings: { type: "array", items: SECURITY_FINDING_SCHEMA },
+        sanitizedContextForAI: { type: "string" },
       },
     },
     annotations: {
@@ -80,20 +127,32 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_scan_security",
     description:
-      "Scan a unified git diff and/or untrusted PR/Issue text for Trojan Source invisible Unicode, AI prompt-injection coercion, workflow pwn-requests, npm install hooks, and secret leaks. Supports JSON or SARIF 2.1.0 output.",
+      "Run a read-only, offline security scan on a unified git diff and/or untrusted PR/Issue text for Trojan Source Unicode, prompt injection, workflow pwn-requests, npm install hooks, and secret leaks. Use this instead of maintguard_review_diff when you need pure security findings or OASIS SARIF 2.1.0 output without PR blast-radius scoring, and instead of maintguard_triage_issue when you do not need issue classification. Provide diff, untrustedText, or both; returns { count, findings } by default or a SARIF 2.1.0 document when format='sarif'.",
     inputSchema: {
       type: "object",
       properties: {
-        diff: { type: "string", description: "Unified git diff string to scan." },
+        diff: { type: "string", description: "Optional unified git diff string to scan for code, CI, secret, and supply-chain risks." },
         untrustedText: {
           type: "string",
-          description: "Optional untrusted PR/Issue comment or body to scan for prompt injection.",
+          description: "Optional untrusted PR/Issue text scanned for invisible Unicode and prompt-injection coercion.",
         },
         format: {
           type: "string",
           enum: ["json", "sarif"],
-          description: "Return structured JSON findings or OASIS SARIF 2.1.0.",
+          default: "json",
+          description: "Output format: 'json' ({ count, findings }, default) or 'sarif' (OASIS SARIF 2.1.0).",
         },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      description: "Returns { count, findings } when format='json', or an OASIS SARIF 2.1.0 log ({ $schema, version, runs }) when format='sarif'.",
+      properties: {
+        count: { type: "number", description: "Total findings count (format='json')." },
+        findings: { type: "array", items: SECURITY_FINDING_SCHEMA, description: "Detected security findings (format='json')." },
+        $schema: { type: "string", description: "SARIF schema URI (format='sarif')." },
+        version: { type: "string", description: "SARIF version '2.1.0' (format='sarif')." },
+        runs: { type: "array", items: { type: "object" }, description: "SARIF runs payload (format='sarif')." },
       },
     },
     annotations: {
@@ -107,22 +166,31 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_audit_workflows",
     description:
-      "Audit GitHub Actions YAML workflow files in a repository directory (or inline YAML content) for `pull_request_target` pwn-requests, untrusted `${{ github.event.* }}` shell injection, `write-all` tokens, and unpinned third-party actions.",
+      "Audit GitHub Actions YAML workflows locally and read-only for pull_request_target pwn-requests, untrusted ${{ github.event.* }} shell injection, write-all tokens, and unpinned third-party actions. Use this for focused CI workflow auditing; use maintguard_audit_governance instead for a full 9-dimension repository governance scorecard. Pass workflowYaml (takes precedence, labeled by filePath) or repoPath (safely reads .github/workflows/*.yml inside repo root); returns { count, findings }.",
     inputSchema: {
       type: "object",
       properties: {
         repoPath: {
           type: "string",
-          description: "Path to repository root containing .github/workflows.",
+          description: "Path to local repository root containing .github/workflows (used when workflowYaml is omitted).",
         },
         workflowYaml: {
           type: "string",
-          description: "Optional inline workflow YAML content to audit directly.",
+          description: "Optional inline workflow YAML content to audit directly without filesystem reads (takes precedence over repoPath).",
         },
         filePath: {
           type: "string",
-          description: "Virtual file path label when auditing inline workflowYaml.",
+          default: ".github/workflows/inline.yml",
+          description: "Virtual file path label attached to findings when auditing inline workflowYaml.",
         },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      required: ["count", "findings"],
+      properties: {
+        count: { type: "number", description: "Total workflow security findings detected." },
+        findings: { type: "array", items: SECURITY_FINDING_SCHEMA },
       },
     },
     annotations: {
@@ -136,13 +204,52 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_triage_issue",
     description:
-      "Classify an open-source issue (security-vulnerability, regression, bug-report, feature-request, performance, documentation, spam), compute reproduction completeness score, flag private security disclosures, and draft a maintainer response.",
+      "Classify an open-source issue offline and read-only (no GitHub mutations): assigns classification (security-vulnerability, regression, bug-report, feature-request, performance, documentation, question, spam-or-invalid), priority (P0-P3), 0-100 reproductionScore, private security advisory flag, and a draft maintainer reply. Use this for issue intake and response drafting; use maintguard_scan_security instead if you only want raw prompt-injection/security findings on arbitrary text.",
     inputSchema: {
       type: "object",
       required: ["title", "body"],
       properties: {
-        title: { type: "string", description: "Issue title." },
-        body: { type: "string", description: "Issue markdown body." },
+        title: { type: "string", description: "Issue title text." },
+        body: { type: "string", description: "Issue markdown body text." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      required: [
+        "classification",
+        "priority",
+        "reproductionScore",
+        "reproductionStatus",
+        "requiresPrivateSecurityAdvisory",
+        "promptInjectionDetected",
+        "suggestedLabels",
+        "missingInformation",
+        "draftMaintainerReply",
+        "securityFindings",
+      ],
+      properties: {
+        classification: {
+          type: "string",
+          enum: [
+            "security-vulnerability",
+            "bug-report",
+            "regression",
+            "feature-request",
+            "performance",
+            "documentation",
+            "question",
+            "spam-or-invalid",
+          ],
+        },
+        priority: { type: "string", enum: ["P0", "P1", "P2", "P3"] },
+        reproductionScore: { type: "number", description: "Bug reproduction completeness score from 0 to 100." },
+        reproductionStatus: { type: "string", enum: ["complete", "partial", "missing", "not-applicable"] },
+        requiresPrivateSecurityAdvisory: { type: "boolean" },
+        promptInjectionDetected: { type: "boolean" },
+        suggestedLabels: { type: "array", items: { type: "string" } },
+        missingInformation: { type: "array", items: { type: "string" } },
+        draftMaintainerReply: { type: "string" },
+        securityFindings: { type: "array", items: SECURITY_FINDING_SCHEMA },
       },
     },
     annotations: {
@@ -156,12 +263,12 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_plan_release",
     description:
-      "Compute next SemVer version bump, cross-check diff symbol removals/modifications against Conventional Commits to catch silent breaking changes, and generate categorized Markdown release notes.",
+      "Compute the next SemVer version bump, detect undeclared breaking symbol changes, and draft Markdown release notes in a pure, read-only, offline computation (does not create git tags or releases). Use this for release cut planning across commits; use maintguard_review_diff instead for reviewing a single PR. When optional rangeDiffText is omitted, version bump relies solely on Conventional Commits without silent breaking-change cross-checking.",
     inputSchema: {
       type: "object",
       required: ["currentVersion", "commits"],
       properties: {
-        currentVersion: { type: "string", description: "Current SemVer version (e.g. 0.1.0)." },
+        currentVersion: { type: "string", description: "Current SemVer version (e.g. '0.2.0' or '1.4.2')." },
         commits: {
           type: "array",
           description: "Conventional commit entries since the previous release tag.",
@@ -170,20 +277,43 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
             required: ["sha", "subject"],
             properties: {
               sha: { type: "string", description: "Git commit SHA." },
-              subject: { type: "string", description: "Commit subject line." },
-              body: { type: "string", description: "Optional commit body or footers." },
+              subject: { type: "string", description: "Commit subject line (e.g. 'feat(mcp): add hints')." },
+              body: { type: "string", description: "Optional commit body or BREAKING CHANGE footer." },
               author: { type: "string", description: "Optional commit author name or handle." },
             },
           },
         },
         rangeDiffText: {
           type: "string",
-          description: "Optional unified git diff between previous release tag and HEAD.",
+          description: "Optional unified git diff since previous tag; enables silent breaking-symbol cross-checking when provided.",
         },
         releaseDate: {
           type: "string",
-          description: "Optional ISO release date (YYYY-MM-DD) for deterministic release notes.",
+          description: "Optional ISO release date (YYYY-MM-DD); defaults to current UTC date if omitted.",
         },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      required: [
+        "currentVersion",
+        "nextVersion",
+        "bumpType",
+        "bumpReasons",
+        "silentBreakingWarnings",
+        "stats",
+        "commits",
+        "changelogMarkdown",
+      ],
+      properties: {
+        currentVersion: { type: "string" },
+        nextVersion: { type: "string" },
+        bumpType: { type: "string", enum: ["major", "minor", "patch"] },
+        bumpReasons: { type: "array", items: { type: "string" } },
+        silentBreakingWarnings: { type: "array", items: { type: "string" } },
+        stats: { type: "object" },
+        commits: { type: "array", items: { type: "object" } },
+        changelogMarkdown: { type: "string" },
       },
     },
     annotations: {
@@ -197,12 +327,23 @@ export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_audit_governance",
     description:
-      "Audit an open-source repository directory for LICENSE, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, Issue/PR templates, CODEOWNERS, Dependabot/Renovate, lockfile integrity, and CI workflow hardening.",
+      "Perform a read-only, offline 9-dimension OSS governance audit on a local repository directory, returning a 0-100 score, A+-D grade, per-check pass/remediation items (LICENSE, SECURITY.md, CONTRIBUTING.md, CODE_OF_CONDUCT.md, templates, CODEOWNERS, Dependabot/Renovate, lockfile, CI), and workflowFindings. Use this for full repository health evaluation; use maintguard_audit_workflows instead if you only want to audit GitHub Actions YAML files.",
     inputSchema: {
       type: "object",
       required: ["repoPath"],
       properties: {
-        repoPath: { type: "string", description: "Path to repository root." },
+        repoPath: { type: "string", description: "Path to local repository root directory (validated against symlink escape)." },
+      },
+    },
+    outputSchema: {
+      type: "object",
+      required: ["repoPath", "score", "grade", "checks", "workflowFindings"],
+      properties: {
+        repoPath: { type: "string" },
+        score: { type: "number", description: "Weighted governance score from 0 to 100." },
+        grade: { type: "string", enum: ["A+", "A", "B", "C", "D"] },
+        checks: { type: "array", items: { type: "object" } },
+        workflowFindings: { type: "array", items: SECURITY_FINDING_SCHEMA },
       },
     },
     annotations: {
@@ -274,7 +415,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
         return {
           jsonrpc: "2.0",
           id: req.id,
-          result: { content: [{ type: "text", text }] },
+          result: { content: [{ type: "text", text }], structuredContent: report },
         };
       }
 
@@ -300,6 +441,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
           id: req.id,
           result: {
             content: [{ type: "text", text: JSON.stringify(output, null, 2) }],
+            structuredContent: output,
           },
         };
       }
@@ -318,6 +460,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
             findings.push(...auditGitHubWorkflowContent(wf.content, wf.relPath));
           }
         }
+        const payload = { count: findings.length, findings };
         return {
           jsonrpc: "2.0",
           id: req.id,
@@ -325,9 +468,10 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
             content: [
               {
                 type: "text",
-                text: JSON.stringify({ count: findings.length, findings }, null, 2),
+                text: JSON.stringify(payload, null, 2),
               },
             ],
+            structuredContent: payload,
           },
         };
       }
@@ -342,6 +486,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
           id: req.id,
           result: {
             content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+            structuredContent: report,
           },
         };
       }
@@ -361,6 +506,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
           id: req.id,
           result: {
             content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+            structuredContent: report,
           },
         };
       }
@@ -372,6 +518,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
           id: req.id,
           result: {
             content: [{ type: "text", text: JSON.stringify(report, null, 2) }],
+            structuredContent: report,
           },
         };
       }
