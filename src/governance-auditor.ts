@@ -7,16 +7,118 @@ import type {
   SecurityFinding,
 } from "./types.js";
 
-function existsAny(repoPath: string, candidates: string[]): string | null {
+export const MAX_WORKFLOW_FILE_BYTES = 1024 * 1024; // 1 MiB per workflow file
+export const MAX_WORKFLOW_FILES = 200;
+
+function isPathInsideRoot(realRoot: string, realTarget: string): boolean {
+  const normalizedRoot =
+    process.platform === "win32" ? realRoot.toLowerCase() : realRoot;
+  const normalizedTarget =
+    process.platform === "win32" ? realTarget.toLowerCase() : realTarget;
+  const rel = path.relative(normalizedRoot, normalizedTarget);
+  return rel === "" || (!rel.startsWith("..") && !path.isAbsolute(rel));
+}
+
+export function resolveSafeRepoRoot(repoPath: string): {
+  resolvedPath: string;
+  realRoot: string;
+} {
+  if (typeof repoPath !== "string" || repoPath.trim().length === 0) {
+    throw new Error("Invalid repository path: path must be a non-empty string.");
+  }
+  if (repoPath.includes("\0")) {
+    throw new Error("Invalid repository path: null bytes are not allowed.");
+  }
+
+  const resolvedPath = path.resolve(repoPath);
+  if (!fs.existsSync(resolvedPath)) {
+    throw new Error(`Repository path does not exist: ${resolvedPath}`);
+  }
+  const rootStat = fs.statSync(resolvedPath);
+  if (!rootStat.isDirectory()) {
+    throw new Error(`Repository path is not a directory: ${resolvedPath}`);
+  }
+
+  const realRoot = fs.realpathSync(resolvedPath);
+  return { resolvedPath, realRoot };
+}
+
+export function readSafeWorkflowFiles(
+  repoPath: string
+): Array<{ relPath: string; content: string }> {
+  const { realRoot } = resolveSafeRepoRoot(repoPath);
+  const workflowsDir = path.join(realRoot, ".github", "workflows");
+
+  if (!fs.existsSync(workflowsDir)) {
+    return [];
+  }
+
+  const realWorkflowsDir = fs.realpathSync(workflowsDir);
+  if (!isPathInsideRoot(realRoot, realWorkflowsDir)) {
+    throw new Error(
+      "Security error: .github/workflows resolves outside the repository root."
+    );
+  }
+  if (!fs.statSync(realWorkflowsDir).isDirectory()) {
+    return [];
+  }
+
+  const workflowEntries = fs
+    .readdirSync(realWorkflowsDir)
+    .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"))
+    .sort();
+
+  if (workflowEntries.length > MAX_WORKFLOW_FILES) {
+    throw new Error(
+      `Too many workflow files in .github/workflows (found ${workflowEntries.length}, max ${MAX_WORKFLOW_FILES}).`
+    );
+  }
+
+  const results: Array<{ relPath: string; content: string }> = [];
+  for (const wf of workflowEntries) {
+    const fullPath = path.join(realWorkflowsDir, wf);
+    const realFile = fs.realpathSync(fullPath);
+    if (!isPathInsideRoot(realRoot, realFile)) {
+      throw new Error(
+        `Security error: workflow file '${wf}' resolves outside the repository root.`
+      );
+    }
+    const stat = fs.statSync(realFile);
+    if (!stat.isFile()) {
+      continue;
+    }
+    if (stat.size > MAX_WORKFLOW_FILE_BYTES) {
+      throw new Error(
+        `Workflow file '${wf}' exceeds maximum allowed size of ${MAX_WORKFLOW_FILE_BYTES} bytes.`
+      );
+    }
+
+    const content = fs.readFileSync(realFile, "utf8");
+    results.push({ relPath: `.github/workflows/${wf}`, content });
+  }
+
+  return results;
+}
+
+function existsAny(realRoot: string, candidates: string[]): string | null {
   for (const rel of candidates) {
-    const full = path.join(repoPath, rel);
-    if (fs.existsSync(full)) return rel;
+    const full = path.join(realRoot, rel);
+    if (!fs.existsSync(full)) continue;
+    try {
+      const realTarget = fs.realpathSync(full);
+      if (isPathInsideRoot(realRoot, realTarget)) {
+        return rel;
+      }
+    } catch {
+      continue;
+    }
   }
   return null;
 }
 
 export function auditRepositoryGovernance(repoPath: string): GovernanceHealthReport {
-  const resolved = path.resolve(repoPath);
+  const { resolvedPath, realRoot } = resolveSafeRepoRoot(repoPath);
+  const resolved = realRoot;
   const checks: GovernanceCheckItem[] = [];
   const workflowFindings: SecurityFinding[] = [];
 
@@ -200,17 +302,10 @@ export function auditRepositoryGovernance(repoPath: string): GovernanceHealthRep
   });
 
   // 9. CI Workflow Presence & Security Hygiene
-  const workflowsDir = path.join(resolved, ".github", "workflows");
-  let workflowFiles: string[] = [];
-  if (fs.existsSync(workflowsDir) && fs.statSync(workflowsDir).isDirectory()) {
-    workflowFiles = fs
-      .readdirSync(workflowsDir)
-      .filter((f) => f.endsWith(".yml") || f.endsWith(".yaml"));
-    for (const wf of workflowFiles) {
-      const relPath = `.github/workflows/${wf}`;
-      const content = fs.readFileSync(path.join(workflowsDir, wf), "utf8");
-      workflowFindings.push(...auditGitHubWorkflowContent(content, relPath));
-    }
+  const safeWorkflows = readSafeWorkflowFiles(resolved);
+  const workflowFiles = safeWorkflows.map((wf) => wf.relPath);
+  for (const wf of safeWorkflows) {
+    workflowFindings.push(...auditGitHubWorkflowContent(wf.content, wf.relPath));
   }
 
   const hasCleanCI =
@@ -244,7 +339,7 @@ export function auditRepositoryGovernance(repoPath: string): GovernanceHealthRep
     score >= 95 ? "A+" : score >= 85 ? "A" : score >= 70 ? "B" : score >= 55 ? "C" : "D";
 
   return {
-    repoPath: resolved,
+    repoPath: resolvedPath,
     score,
     grade,
     checks,

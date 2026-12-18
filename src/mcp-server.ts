@@ -1,7 +1,8 @@
-import fs from "node:fs";
-import path from "node:path";
 import { parseUnifiedDiff } from "./diff-parser.js";
-import { auditRepositoryGovernance } from "./governance-auditor.js";
+import {
+  auditRepositoryGovernance,
+  readSafeWorkflowFiles,
+} from "./governance-auditor.js";
 import { triageIssue } from "./issue-triager.js";
 import { analyzePullRequestDiff, formatPRReviewMarkdown } from "./pr-analyzer.js";
 import { generateReleasePlan, type RawCommitInput } from "./release-planner.js";
@@ -30,7 +31,22 @@ export interface JsonRpcResponse {
   };
 }
 
-export const MCP_TOOLS = [
+export interface McpToolAnnotations {
+  title: string;
+  readOnlyHint: boolean;
+  destructiveHint: boolean;
+  idempotentHint: boolean;
+  openWorldHint: boolean;
+}
+
+export interface McpToolDefinition {
+  name: string;
+  description: string;
+  inputSchema: Record<string, unknown>;
+  annotations: McpToolAnnotations;
+}
+
+export const MCP_TOOLS: readonly McpToolDefinition[] = [
   {
     name: "maintguard_review_diff",
     description:
@@ -53,6 +69,13 @@ export const MCP_TOOLS = [
         },
       },
     },
+    annotations: {
+      title: "Review Pull Request Diff",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: "maintguard_scan_security",
@@ -72,6 +95,13 @@ export const MCP_TOOLS = [
           description: "Return structured JSON findings or OASIS SARIF 2.1.0.",
         },
       },
+    },
+    annotations: {
+      title: "Scan Diff & Text for Security Risks",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -95,6 +125,13 @@ export const MCP_TOOLS = [
         },
       },
     },
+    annotations: {
+      title: "Audit GitHub Actions Workflows",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: "maintguard_triage_issue",
@@ -108,6 +145,13 @@ export const MCP_TOOLS = [
         body: { type: "string", description: "Issue markdown body." },
       },
     },
+    annotations: {
+      title: "Triage Open-Source Issue",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
   {
     name: "maintguard_plan_release",
@@ -120,14 +164,15 @@ export const MCP_TOOLS = [
         currentVersion: { type: "string", description: "Current SemVer version (e.g. 0.1.0)." },
         commits: {
           type: "array",
+          description: "Conventional commit entries since the previous release tag.",
           items: {
             type: "object",
             required: ["sha", "subject"],
             properties: {
-              sha: { type: "string" },
-              subject: { type: "string" },
-              body: { type: "string" },
-              author: { type: "string" },
+              sha: { type: "string", description: "Git commit SHA." },
+              subject: { type: "string", description: "Commit subject line." },
+              body: { type: "string", description: "Optional commit body or footers." },
+              author: { type: "string", description: "Optional commit author name or handle." },
             },
           },
         },
@@ -135,7 +180,18 @@ export const MCP_TOOLS = [
           type: "string",
           description: "Optional unified git diff between previous release tag and HEAD.",
         },
+        releaseDate: {
+          type: "string",
+          description: "Optional ISO release date (YYYY-MM-DD) for deterministic release notes.",
+        },
       },
+    },
+    annotations: {
+      title: "Plan SemVer Release & Notes",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
     },
   },
   {
@@ -149,6 +205,13 @@ export const MCP_TOOLS = [
         repoPath: { type: "string", description: "Path to repository root." },
       },
     },
+    annotations: {
+      title: "Audit Repository Governance & CI",
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
   },
 ];
 
@@ -161,7 +224,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
   try {
     if (req.method === "initialize") {
       const clientProtocol =
-        (req.params?.protocolVersion as string | undefined) ?? "2024-11-05";
+        (req.params?.protocolVersion as string | undefined) ?? "2025-03-26";
       return {
         jsonrpc: "2.0",
         id: req.id,
@@ -251,16 +314,8 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
             )
           );
         } else if (args.repoPath) {
-          const wfDir = path.join(String(args.repoPath), ".github", "workflows");
-          if (fs.existsSync(wfDir)) {
-            for (const f of fs.readdirSync(wfDir)) {
-              if (f.endsWith(".yml") || f.endsWith(".yaml")) {
-                const content = fs.readFileSync(path.join(wfDir, f), "utf8");
-                findings.push(
-                  ...auditGitHubWorkflowContent(content, `.github/workflows/${f}`)
-                );
-              }
-            }
+          for (const wf of readSafeWorkflowFiles(String(args.repoPath))) {
+            findings.push(...auditGitHubWorkflowContent(wf.content, wf.relPath));
           }
         }
         return {
@@ -299,6 +354,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
           currentVersion: String(args.currentVersion ?? "0.1.0"),
           commits,
           rangeDiffText: args.rangeDiffText ? String(args.rangeDiffText) : undefined,
+          releaseDate: args.releaseDate ? String(args.releaseDate) : undefined,
         });
         return {
           jsonrpc: "2.0",

@@ -117,13 +117,27 @@ MaintGuard ships a built-in JSON-RPC 2.0 stdio MCP server (`maintguard mcp` / `m
 }
 ```
 
-### Exposed MCP Tools
-1. `maintguard_review_diff` — Full PR risk score, breaking symbol detection, security firewall, and `CODEOWNERS` resolution.
-2. `maintguard_scan_security` — Dedicated Trojan Source, prompt-injection, workflow, and supply-chain scanner (JSON or SARIF 2.1.0).
-3. `maintguard_audit_workflows` — Static auditor for `.github/workflows/*.yml`.
-4. `maintguard_triage_issue` — Issue classification, reproduction completeness scoring, and `SECURITY.md` advisory routing.
-5. `maintguard_plan_release` — SemVer bump calculator with diff-vs-commit silent breaking-change verification.
-6. `maintguard_audit_governance` — 9-dimension OSS repository governance and CI hardening scorecard.
+### Exposed MCP Tools & Security Annotations
+
+All 6 MCP tools run **100% locally and offline** (`readOnlyHint: true`, `destructiveHint: false`, `idempotentHint: true`, `openWorldHint: false`) with **zero environment variables required and zero outbound network calls**. Local path inputs (`repoPath`) enforce realpath containment and file-size bounds against symlink escape and oversized-file DoS.
+
+| Tool Name | Purpose | Read-Only | Destructive | Idempotent | Open-World |
+| :--- | :--- | :---: | :---: | :---: | :---: |
+| `maintguard_review_diff` | Full PR risk score, breaking symbol detection, security firewall, and `CODEOWNERS` resolution | `true` | `false` | `true` | `false` |
+| `maintguard_scan_security` | Dedicated Trojan Source, prompt-injection, workflow, and supply-chain scanner (JSON or SARIF 2.1.0) | `true` | `false` | `true` | `false` |
+| `maintguard_audit_workflows` | Static auditor for `.github/workflows/*.yml` (inline YAML or local repo directory) | `true` | `false` | `true` | `false` |
+| `maintguard_triage_issue` | Issue classification, reproduction completeness scoring, and `SECURITY.md` advisory routing | `true` | `false` | `true` | `false` |
+| `maintguard_plan_release` | SemVer bump calculator with diff-vs-commit silent breaking-change verification | `true` | `false` | `true` | `false` |
+| `maintguard_audit_governance` | 9-dimension OSS repository governance and CI hardening scorecard | `true` | `false` | `true` | `false` |
+
+### Environment Variables
+
+* **MCP Server (`maintguard-mcp` / `maintguard mcp`)**: Reads **no** environment variables and makes **no** network requests.
+* **Optional OpenAI Co-Review (`cli --ai` / GitHub Action `enable-openai: "true"`)**:
+  * `OPENAI_API_KEY` — Required only when Stage-2 AI synthesis is explicitly enabled.
+  * `OPENAI_BASE_URL` — Optional custom OpenAI-compatible base URL (defaults to `https://api.openai.com/v1`).
+  * `OPENAI_MODEL` — Optional model override (defaults to `gpt-5-mini`).
+* **GitHub Action (`scripts/github-action.mjs`)**: Uses standard GitHub Actions runner variables (`GITHUB_TOKEN`, `GITHUB_EVENT_PATH`, `GITHUB_REPOSITORY`, `GITHUB_WORKSPACE`, `GITHUB_OUTPUT`, `GITHUB_STEP_SUMMARY`, `INPUT_*`, `MG_ACTION_PATH`).
 
 ---
 

@@ -52,6 +52,12 @@ node dist/cli.js health --repo .
 node dist/cli.js release --base v0.1.0 --head HEAD
 ```
 
+## MCP 服务端安全边界与环境变量说明
+
+* **6 个 MCP 工具均严格声明安全注解**：全部为本地只读、无破坏性、幂等且零外部网络访问（`readOnlyHint: true`、`destructiveHint: false`、`idempotentHint: true`、`openWorldHint: false`），并针对本地仓库路径参数内置空字节拦截、符号链接越界防护与单文件大小上限。
+* **零密钥运行（MCP 模式）**：`maintguard-mcp` 不读取任何环境变量，不发起任何出站请求。
+* **可选环境变量**：仅在显式启用 CLI `--ai` 或 GitHub Action `enable-openai: "true"` 时读取 `OPENAI_API_KEY`、`OPENAI_BASE_URL`（默认 `https://api.openai.com/v1`）与 `OPENAI_MODEL`（默认 `gpt-5-mini`）。
+
 ## 开源许可
 
 本项目基于 [MIT License](./LICENSE) 开源，由 [Chuanbo Jian (@Incredible-Jian)](https://github.com/Incredible-Jian) 创建并维护。
