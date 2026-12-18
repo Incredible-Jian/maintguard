@@ -189,7 +189,7 @@ jobs:
 
       - name: Run MaintGuard Firewall & PR Review
         id: mg
-        uses: Incredible-Jian/maintguard@v0.2.0
+        uses: Incredible-Jian/maintguard@v0.2.1
         with:
           mode: "pr-review"
           fail-on: "high"

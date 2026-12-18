@@ -376,7 +376,7 @@ export function handleMcpRequest(req: JsonRpcRequest): JsonRpcResponse | null {
           },
           serverInfo: {
             name: "maintguard",
-            version: "0.2.0",
+            version: "0.2.1",
           },
         },
       };

@@ -9,10 +9,10 @@ const CLI = path.resolve("dist/cli.js");
 
 test("CLI --version and --help exit cleanly", () => {
   const ver = execFileSync(process.execPath, [CLI, "--version"], { encoding: "utf8" }).trim();
-  assert.equal(ver, "0.2.0");
+  assert.equal(ver, "0.2.1");
 
   const help = execFileSync(process.execPath, [CLI, "--help"], { encoding: "utf8" });
-  assert.ok(help.includes("MaintGuard v0.2.0"));
+  assert.ok(help.includes("MaintGuard v0.2.1"));
 });
 
 test("CLI review outputs SARIF and enforces --fail-on gate", () => {

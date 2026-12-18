@@ -1,6 +1,6 @@
 {
   "name": "maintguard",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "mcpName": "io.github.Incredible-Jian/maintguard",
   "description": "Security-first maintainer automation, prompt-injection & supply-chain firewall, SARIF scanner, and MCP server for open-source repositories and AI coding agents.",
   "type": "module",
@@ -29,8 +29,8 @@
     }
   },
   "bin": {
-    "maintguard": "./dist/cli.js",
-    "maintguard-mcp": "./dist/mcp-cli.js"
+    "maintguard": "dist/cli.js",
+    "maintguard-mcp": "dist/mcp-cli.js"
   },
   "files": [
     "dist",

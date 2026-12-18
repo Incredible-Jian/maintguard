@@ -29,7 +29,7 @@ async function upsertGitHubComment({ repo, issueNumber, token, body }) {
     Authorization: `Bearer ${token}`,
     Accept: "application/vnd.github+json",
     "X-GitHub-Api-Version": "2022-11-28",
-    "User-Agent": "MaintGuard-Action/0.2.0",
+    "User-Agent": "MaintGuard-Action/0.2.1",
   };
   const listRes = await fetch(
     `https://api.github.com/repos/${repo}/issues/${issueNumber}/comments?per_page=50`,

@@ -30,7 +30,7 @@ function toSecuritySeverityScore(severity: Severity): string {
 
 export function findingsToSarif(
   findings: SecurityFinding[],
-  toolVersion = "0.2.0"
+  toolVersion = "0.2.1"
 ): Record<string, unknown> {
   const rulesMap = new Map<string, SecurityFinding>();
   for (const f of findings) {

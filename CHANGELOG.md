@@ -2,6 +2,14 @@
 
 All notable changes to **MaintGuard** are documented in this file. This project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html) and [Conventional Commits](https://www.conventionalcommits.org/).
 
+## [0.2.1] - 2026-12-18
+
+### Added
+- **MCP Tool Annotations & Structured Output (`src/mcp-server.ts`):** Added explicit boolean MCP annotations (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`), human-readable `title`, strict `outputSchema`, `structuredContent` responses, and disambiguated tool descriptions across all 6 MCP tools.
+- **Repository Path Containment Guards (`src/governance-auditor.ts`):** Added null-byte rejection, `realpathSync` symlink-escape prevention, and workflow file count/size limits (`MAX_WORKFLOW_FILE_BYTES`, `MAX_WORKFLOW_FILES`).
+- **100% MCP Tool Test Coverage (`test/mcp-and-openai.test.mjs`):** Expanded tests from 1/6 to 6/6 MCP tools with `tools/list` contract assertions, SARIF 2.1.0 validation, silent breaking-change checks, and symlink/size boundary tests.
+- **Registry & Container Distribution:** Added `server.json` (official MCP Registry), `glama.json`, `smithery.yaml`, `Dockerfile`, and `.dockerignore`.
+
 ## [0.2.0] - 2026-12-14
 
 ### Added

@@ -18,7 +18,7 @@ import {
 } from "./security-scanner.js";
 import type { SecurityFinding, Severity } from "./types.js";
 
-const VERSION = "0.2.0";
+const VERSION = "0.2.1";
 
 const SEVERITY_RANK: Record<Severity, number> = {
   info: 0,
