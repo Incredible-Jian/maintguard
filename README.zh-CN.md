@@ -34,22 +34,33 @@ MaintGuard 采用**“确定性静态分析优先 + 严格隔离沙箱下的 Ope
 
 ## 快速上手
 
-```bash
-git clone https://github.com/Incredible-Jian/maintguard.git
-cd maintguard
-npm ci && npm run build
+### 方式一：通过 `npx` 一行运行（推荐）
 
+```bash
 # 审查当前分支相对于 origin/main 的 PR 风险与安全隐患
-node dist/cli.js review --base origin/main --head HEAD --fail-on high
+npx -y maintguard review --base origin/main --head HEAD --fail-on high
 
 # 结合 OpenAI Responses API 输出深度架构师协同评审意见
-OPENAI_API_KEY="sk-..." node dist/cli.js review --base origin/main --ai
+OPENAI_API_KEY="sk-..." npx -y maintguard review --base origin/main --ai
 
 # 审计当前开源仓库治理健康度与 CI 工作流安全得分（0-100 分）
-node dist/cli.js health --repo .
+npx -y maintguard health --repo .
 
 # 生成下一版本 SemVer 规划并交叉核验未声明的公共符号破坏性变更
-node dist/cli.js release --base v0.1.0 --head HEAD
+npx -y maintguard release --base v0.1.0 --head HEAD
+```
+
+### 方式二：接入 MCP 客户端（Claude Code / Cursor / Codex CLI / Antigravity）
+
+```json
+{
+  "mcpServers": {
+    "maintguard": {
+      "command": "npx",
+      "args": ["-y", "maintguard", "mcp"]
+    }
+  }
+}
 ```
 
 ## MCP 服务端安全边界与环境变量说明

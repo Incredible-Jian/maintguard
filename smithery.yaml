@@ -1,0 +1,15 @@
+startCommand:
+  type: stdio
+  configSchema:
+    type: object
+    properties: {}
+    additionalProperties: false
+  commandFunction: |-
+    () => ({
+      command: 'node',
+      args: ['dist/mcp-cli.js'],
+      env: {}
+    })
+build:
+  dockerfile: Dockerfile
+  dockerBuildPath: .

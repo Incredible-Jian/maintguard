@@ -1,8 +1,12 @@
 {
   "name": "maintguard",
   "version": "0.2.0",
+  "mcpName": "io.github.Incredible-Jian/maintguard",
   "description": "Security-first maintainer automation, prompt-injection & supply-chain firewall, SARIF scanner, and MCP server for open-source repositories and AI coding agents.",
   "type": "module",
+  "publishConfig": {
+    "access": "public"
+  },
   "author": "Chuanbo Jian (Incredible-Jian) <1011469659@qq.com>",
   "license": "MIT",
   "homepage": "https://github.com/Incredible-Jian/maintguard#readme",
@@ -43,7 +47,8 @@
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "test": "npm run build && node --test",
     "bench": "npm run build && node scripts/benchmark.mjs",
-    "self-audit": "npm run build && node dist/cli.js health --repo . && node dist/cli.js scan --path .github/workflows"
+    "self-audit": "npm run build && node dist/cli.js health --repo . && node dist/cli.js scan --path .github/workflows",
+    "prepublishOnly": "npm run typecheck && npm test"
   },
   "keywords": [
     "open-source",

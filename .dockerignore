@@ -1,0 +1,14 @@
+node_modules/
+dist/
+coverage/
+.git/
+.github/
+test/
+docs/
+scripts/
+*.tgz
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+Thumbs.db

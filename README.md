@@ -74,29 +74,36 @@ flowchart LR
 
 ## Quick Start (CLI)
 
-```bash
-git clone https://github.com/Incredible-Jian/maintguard.git
-cd maintguard
-npm ci && npm run build
+Run directly via `npx` (Node.js >= 20, zero runtime dependencies) or install globally with `npm install -g maintguard`:
 
+```bash
 # 1. Audit a Pull Request diff (Markdown, JSON, or SARIF 2.1.0)
-node dist/cli.js review --base origin/main --head HEAD --fail-on high
+npx -y maintguard review --base origin/main --head HEAD --fail-on high
 
 # 2. Enrich deterministic PR audit with OpenAI Responses API co-review
-OPENAI_API_KEY="sk-..." node dist/cli.js review --base origin/main --ai
+OPENAI_API_KEY="sk-..." npx -y maintguard review --base origin/main --ai
 
 # 3. Export OASIS SARIF 2.1.0 findings for GitHub Code Scanning
-node dist/cli.js scan --path .github/workflows --format sarif --output results.sarif
+npx -y maintguard scan --path .github/workflows --format sarif --output results.sarif
 
 # 4. Triage an Issue and check reproduction completeness
-node dist/cli.js triage \
+npx -y maintguard triage \
   --title "Bug: crash when parsing binary rename patch" \
   --body-file issue.md
 
 # 5. Plan a SemVer release and detect silent breaking API changes
-node dist/cli.js release --base v0.1.0 --head HEAD --current 0.1.0
+npx -y maintguard release --base v0.1.0 --head HEAD --current 0.1.0
 
 # 6. Audit repository governance & CI security posture (0-100 Grade)
+npx -y maintguard health --repo .
+```
+
+Or build from source:
+
+```bash
+git clone https://github.com/Incredible-Jian/maintguard.git
+cd maintguard
+npm ci && npm run build
 node dist/cli.js health --repo .
 ```
 
@@ -105,6 +112,21 @@ node dist/cli.js health --repo .
 ## Model Context Protocol (MCP) Server Integration
 
 MaintGuard ships a built-in JSON-RPC 2.0 stdio MCP server (`maintguard mcp` / `maintguard-mcp`) supporting both newline-delimited and `Content-Length` framed transports for **OpenAI Codex CLI**, **Antigravity**, **Claude Code**, and **Cursor**.
+
+### Zero-Install (`npx`)
+
+```json
+{
+  "mcpServers": {
+    "maintguard": {
+      "command": "npx",
+      "args": ["-y", "maintguard", "mcp"]
+    }
+  }
+}
+```
+
+### Local Source Build
 
 ```json
 {

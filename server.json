@@ -1,0 +1,30 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.Incredible-Jian/maintguard",
+  "description": "Zero-dependency security firewall, SARIF 2.1.0 scanner, and maintainer automation MCP server.",
+  "repository": {
+    "url": "https://github.com/Incredible-Jian/maintguard",
+    "source": "github"
+  },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "registryBaseUrl": "https://registry.npmjs.org",
+      "identifier": "maintguard",
+      "version": "0.2.0",
+      "runtimeHint": "npx",
+      "transport": {
+        "type": "stdio"
+      },
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "mcp",
+          "isRequired": true,
+          "description": "Start the MaintGuard MCP server over stdio."
+        }
+      ]
+    }
+  ]
+}
